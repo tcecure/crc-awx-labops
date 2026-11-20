@@ -23,7 +23,7 @@ This guide provides step-by-step instructions for completing all 3 Media Protect
 ### What You Need
 
 - Your **Pod number** (your instructor will assign this, e.g., Pod01, Pod05, Pod12)
-- Your **Guacamole login credentials** (your instructor will provide your username and password)
+- Your **Guacamole login credentials** — your username and lab password are shown in the portal at https://my.digitalrcc.com under **Start Here → Lab Access**
 - A computer with a web browser (Chrome, Firefox, or Edge) — no special software needed
 
 ### What You Will Be Doing
@@ -58,18 +58,20 @@ You will connect to the lab through **Apache Guacamole** — a web-based remote 
    - Pod 05 → `student05`
    - Pod 12 → `student12`
    - *(and so on — the number matches your assigned pod)*
-2. Enter your **Password** (provided by your instructor)
+2. Enter your **Password** — sign in to the portal at https://my.digitalrcc.com, open **Start Here**, and under **Lab Access** click **Show my lab password**
 3. Click **Login**
 
-### Step 3: Connect to the Domain Controller
+### Step 3: Connect to Your Pod Server
 
 | Connection Name | What It Is |
 |---|---|
-| **PODXX-DC** | Domain Controller — **use this for all MP labs** |
+| **PODXX-SRV** | Your pod server — **use this for all MP labs** |
 
-This is the only connection you get: every MP lab is done on this desktop.
+This is the only connection you get: every MP lab is done on this desktop. The
+server is joined to the `acs-p01.local` domain, so you never sign in to a domain
+controller.
 
-1. Click on **PODXX-DC** (where XX is your pod number, e.g., **POD03-DC**)
+1. Click on **PODXX-SRV** (where XX is your pod number, e.g., **POD03-SRV**)
 2. The remote desktop session opens directly in your browser — no extra login is needed
 3. Wait a few seconds for the Windows Server desktop to appear
 
@@ -279,15 +281,17 @@ You cannot protect FCI you have not identified. Media classification is the firs
 
    ```powershell
    $vhd = "C:\CyberLab\PodXX\MP-Artifacts\PXX-FCI-USB.vhdx"
+   $label = "PXX-SANITIZED"
 
    Mount-DiskImage -ImagePath $vhd
-   $disk = Get-DiskImage -ImagePath $vhd | Get-Disk
+   $n = (Get-DiskImage -ImagePath $vhd | Get-Disk).Number
 
    # Remove the old volume and create a brand-new one
-   Clear-Disk -Number $disk.Number -RemoveData -Confirm:$false
-   Initialize-Disk -Number $disk.Number -PartitionStyle MBR -ErrorAction SilentlyContinue
-   $part = New-Partition -DiskNumber $disk.Number -UseMaximumSize -AssignDriveLetter
-   Format-Volume -Partition $part -FileSystem NTFS -NewFileSystemLabel "PXX-SANITIZED" -Full -Confirm:$false
+   Clear-Disk -Number $n -RemoveData -Confirm:$false
+   Initialize-Disk -Number $n -PartitionStyle MBR -ErrorAction Ignore
+   $part = New-Partition -DiskNumber $n -UseMaximumSize -AssignDriveLetter
+   Format-Volume -Partition $part -FileSystem NTFS -Full -Confirm:$false |
+     Set-Volume -NewFileSystemLabel $label
 
    # Confirm the volume is empty
    Get-ChildItem -Path "$($part.DriveLetter):\" -Force
@@ -295,7 +299,9 @@ You cannot protect FCI you have not identified. Media classification is the firs
    Dismount-DiskImage -ImagePath $vhd
    ```
 
-   *(Replace `PodXX` / `PXX` with your pod values. `-Full` performs the overwriting format.)*
+   *(Replace `PodXX` / `PXX` with your pod values — on Pod07 the label is
+   exactly `P07-SANITIZED`, hyphen included. `-Full` performs the overwriting
+   format.)*
 
 4. **Validate your own work:** the label reads `PXX-SANITIZED` and the volume is empty apart from `System Volume Information` and `$RECYCLE.BIN`. Dismount the image when you are finished — leaving it attached does not fail the check, but the drive letter stays in use.
 
