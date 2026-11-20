@@ -21,17 +21,23 @@ import re
 MAX_WIDTH = 78
 # A line a student pastes into PowerShell: an assignment, a pipeline
 # continuation, or a Verb-Noun cmdlet call.
-COMMAND = re.compile(r"^\s*(?:>\s*)?(?:\$|[A-Za-z]+-[A-Za-z]+[ |]|[a-z]+\.(?:msc|exe))")
+COMMAND = re.compile(r"^\s*(?:\$|[A-Za-z]+-[A-Za-z]+[ |]|[a-z]+\.(?:msc|exe))")
+# Code fences also appear inside blockquote callouts, as "> ```powershell".
+QUOTE = re.compile(r"^\s*(?:>\s?)+")
+
+
+def unquote(line: str) -> str:
+    return QUOTE.sub("", line)
 
 
 def offenders(md: str) -> list[tuple[int, int, str]]:
     found: list[tuple[int, int, str]] = []
     in_block = False
     for number, line in enumerate(md.splitlines(), 1):
-        if line.strip().startswith("```"):
+        if unquote(line).strip().startswith("```"):
             in_block = not in_block
             continue
-        text = line.rstrip()
+        text = unquote(line).rstrip()
         if in_block and COMMAND.match(text) and len(text) > MAX_WIDTH:
             found.append((number, len(text), text.strip()))
     return found
