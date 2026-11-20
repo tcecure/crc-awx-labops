@@ -279,13 +279,17 @@ Tom Davis left the company, but `PXX-tom.davis` is still enabled, still in the S
 
 ```powershell
 $p = "PXX"
-Disable-ADAccount -Identity "$p-tom.davis"
-Get-ADUser "$p-tom.davis" -Properties MemberOf | Select-Object -ExpandProperty MemberOf |
-    ForEach-Object { Remove-ADGroupMember -Identity $_ -Members "$p-tom.davis" -Confirm:$false }
-$parent = (Get-ADUser "$p-tom.davis").DistinguishedName.Split(',', 2)[1]
+$user = "$p-tom.davis"
+Disable-ADAccount -Identity $user
+Get-ADUser $user -Properties MemberOf |
+    Select-Object -ExpandProperty MemberOf |
+    ForEach-Object {
+        Remove-ADGroupMember -Identity $_ -Members $user -Confirm:$false
+    }
+$parent = (Get-ADUser $user).DistinguishedName.Split(',', 2)[1]
 $ou = (Get-ADOrganizationalUnit -Filter "Name -eq 'Terminated'" `
     -SearchBase $parent).DistinguishedName
-Move-ADObject -Identity (Get-ADUser "$p-tom.davis").DistinguishedName -TargetPath $ou
+Move-ADObject -Identity (Get-ADUser $user).DistinguishedName -TargetPath $ou
 ```
 
 *(If the last two lines are awkward, just move the account in ADUC.)*
@@ -649,7 +653,9 @@ David Chen (`PXX-d.chen`) had his password reset by the helpdesk, but the "must 
    ```powershell
    $p = "PXX"
    Set-ADUser -Identity "$p-d.chen" -ChangePasswordAtLogon $true
-   Get-ADUser "$p-d.chen" -Properties pwdLastSet | Select-Object SamAccountName, pwdLastSet   # expect 0
+   # pwdLastSet should come back as 0
+   Get-ADUser "$p-d.chen" -Properties pwdLastSet |
+     Select-Object SamAccountName, pwdLastSet
    ```
 
 2. **Verify** in the account's **Account** tab that the flag is set (or that `pwdLastSet` is `0`)

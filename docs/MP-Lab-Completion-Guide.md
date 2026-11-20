@@ -281,15 +281,17 @@ You cannot protect FCI you have not identified. Media classification is the firs
 
    ```powershell
    $vhd = "C:\CyberLab\PodXX\MP-Artifacts\PXX-FCI-USB.vhdx"
+   $label = "PXX-SANITIZED"
 
    Mount-DiskImage -ImagePath $vhd
-   $disk = Get-DiskImage -ImagePath $vhd | Get-Disk
+   $n = (Get-DiskImage -ImagePath $vhd | Get-Disk).Number
 
    # Remove the old volume and create a brand-new one
-   Clear-Disk -Number $disk.Number -RemoveData -Confirm:$false
-   Initialize-Disk -Number $disk.Number -PartitionStyle MBR -ErrorAction SilentlyContinue
-   $part = New-Partition -DiskNumber $disk.Number -UseMaximumSize -AssignDriveLetter
-   Format-Volume -Partition $part -FileSystem NTFS -NewFileSystemLabel "PXX-SANITIZED" -Full -Confirm:$false
+   Clear-Disk -Number $n -RemoveData -Confirm:$false
+   Initialize-Disk -Number $n -PartitionStyle MBR -ErrorAction Ignore
+   $part = New-Partition -DiskNumber $n -UseMaximumSize -AssignDriveLetter
+   Format-Volume -Partition $part -FileSystem NTFS -Full -Confirm:$false |
+     Set-Volume -NewFileSystemLabel $label
 
    # Confirm the volume is empty
    Get-ChildItem -Path "$($part.DriveLetter):\" -Force
@@ -297,7 +299,9 @@ You cannot protect FCI you have not identified. Media classification is the firs
    Dismount-DiskImage -ImagePath $vhd
    ```
 
-   *(Replace `PodXX` / `PXX` with your pod values. `-Full` performs the overwriting format.)*
+   *(Replace `PodXX` / `PXX` with your pod values — on Pod07 the label is
+   exactly `P07-SANITIZED`, hyphen included. `-Full` performs the overwriting
+   format.)*
 
 4. **Validate your own work:** the label reads `PXX-SANITIZED` and the volume is empty apart from `System Volume Information` and `$RECYCLE.BIN`. Dismount the image when you are finished — leaving it attached does not fail the check, but the drive letter stays in use.
 

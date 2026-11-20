@@ -489,7 +489,10 @@ Module 4 focuses on monitoring, reviewing, and documenting access control activi
 
 2. Run the following command to export the access review to **`review.csv`** (replace `Pod03` with your pod, e.g. `Pod07`):
    ```powershell
-   Get-ADUser -Filter {Enabled -eq $true} -SearchBase "OU=Pod03,OU=Students,DC=acs-p01,DC=local" | Select-Object Name, SamAccountName, Enabled | Export-Csv "C:\CyberLab\Pod03\Lab4-2\review.csv" -NoTypeInformation
+   $ou = "OU=Pod03,OU=Students,DC=acs-p01,DC=local"
+   Get-ADUser -Filter {Enabled -eq $true} -SearchBase $ou |
+     Select-Object Name, SamAccountName, Enabled |
+     Export-Csv "C:\CyberLab\Pod03\Lab4-2\review.csv" -NoTypeInformation
    ```
 
    > **If you copy this out of the PDF, check the spaces.** Copying from a PDF often
@@ -503,14 +506,23 @@ Module 4 focuses on monitoring, reviewing, and documenting access control activi
    > ```powershell
    > $ou = "OU=Pod03,OU=Students,DC=acs-p01,DC=local"
    > $users = Get-ADUser -Filter {Enabled -eq $true} -SearchBase $ou
-   > $users | Select-Object Name, SamAccountName, Enabled | Export-Csv "C:\CyberLab\Pod03\Lab4-2\review.csv" -NoTypeInformation
+   > $rows = $users | Select-Object Name, SamAccountName, Enabled
+   > $rows | Export-Csv "C:\CyberLab\Pod03\Lab4-2\review.csv" -NoTypeInformation
    > ```
 
    > **The file must be named `review.csv`** and live in `C:\CyberLab\PodXX\Lab4-2\`. Verification looks for that exact name and requires it to be non-empty; any other file name will not pass.
 
 3. *(Optional supporting evidence)* export group memberships alongside it:
    ```powershell
-   Get-ADGroup -Filter * -SearchBase "OU=Pod03,OU=Students,DC=acs-p01,DC=local" | ForEach-Object { $group = $_.Name; Get-ADGroupMember $_ -ErrorAction SilentlyContinue | Select-Object @{N='Group';E={$group}}, Name, SamAccountName } | Export-Csv "C:\CyberLab\Pod03\Lab4-2\group_memberships.csv" -NoTypeInformation
+   $ou = "OU=Pod03,OU=Students,DC=acs-p01,DC=local"
+   Get-ADGroup -Filter * -SearchBase $ou |
+     ForEach-Object {
+       $group = $_.Name
+       Get-ADGroupMember $_ -ErrorAction SilentlyContinue |
+         Select-Object @{N='Group';E={$group}}, Name, SamAccountName
+     } |
+     Export-Csv "C:\CyberLab\Pod03\Lab4-2\group_memberships.csv" `
+       -NoTypeInformation
    ```
 
 4. Verify the file was created and is not empty:
@@ -540,12 +552,25 @@ Module 4 focuses on monitoring, reviewing, and documenting access control activi
 
 2. Replace with a real export of enabled users:
    ```powershell
-   Get-ADUser -Filter {Enabled -eq $true} -SearchBase "OU=Pod03,OU=Students,DC=acs-p01,DC=local" -Properties MemberOf, Description | Select-Object Name, SamAccountName, Enabled, Description | Export-Csv "C:\CyberLab\Pod03\Lab4-3\enabled_users.csv" -NoTypeInformation -Force
+   $ou = "OU=Pod03,OU=Students,DC=acs-p01,DC=local"
+   Get-ADUser -Filter {Enabled -eq $true} -SearchBase $ou `
+     -Properties MemberOf, Description |
+     Select-Object Name, SamAccountName, Enabled, Description |
+     Export-Csv "C:\CyberLab\Pod03\Lab4-3\enabled_users.csv" `
+       -NoTypeInformation -Force
    ```
 
 3. Add a group membership report:
    ```powershell
-   Get-ADGroup -Filter * -SearchBase "OU=Pod03,OU=Students,DC=acs-p01,DC=local" | ForEach-Object { $group = $_.Name; Get-ADGroupMember $_ -ErrorAction SilentlyContinue | Select-Object @{N='Group';E={$group}}, Name, SamAccountName } | Export-Csv "C:\CyberLab\Pod03\Lab4-3\group_memberships.csv" -NoTypeInformation
+   $ou = "OU=Pod03,OU=Students,DC=acs-p01,DC=local"
+   Get-ADGroup -Filter * -SearchBase $ou |
+     ForEach-Object {
+       $group = $_.Name
+       Get-ADGroupMember $_ -ErrorAction SilentlyContinue |
+         Select-Object @{N='Group';E={$group}}, Name, SamAccountName
+     } |
+     Export-Csv "C:\CyberLab\Pod03\Lab4-3\group_memberships.csv" `
+       -NoTypeInformation
    ```
 
 4. Add a review summary document (every file in `Lab4-3` must be non-empty — an empty file anywhere in the folder fails the check):

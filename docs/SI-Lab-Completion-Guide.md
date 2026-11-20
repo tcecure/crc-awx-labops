@@ -278,7 +278,8 @@ Module 1 focuses on identifying, classifying, and understanding information syst
    1. [Your recommendation for the most critical issue]
    2. [Your recommendation for open findings]
    "@
-   Set-Content "C:\CyberLab\PodXX\SI-Artifacts\SI-M1-L3_Completed.txt" $summary
+   $out = "C:\CyberLab\PodXX\SI-Artifacts\SI-M1-L3_Completed.txt"
+   Set-Content $out $summary
    ```
    *(Replace PodXX with your actual pod, e.g., Pod03)*
 
@@ -362,7 +363,8 @@ Module 2 focuses on reading real vulnerability scan output, analyzing patch mana
    OVERALL COMPLIANCE: NON-COMPLIANT (3/3 findings overdue)
    PRIORITY ACTION: [Which finding should be fixed first and why?]
    "@
-   Set-Content "C:\CyberLab\PodXX\SI-Artifacts\SI-M2-L1_Completed.txt" $analysis
+   $out = "C:\CyberLab\PodXX\SI-Artifacts\SI-M2-L1_Completed.txt"
+   Set-Content $out $analysis
    ```
 
 **Why This Matters:** Vulnerability scanners like Nessus are the primary tool for automated flaw identification. Every cybersecurity professional must be able to read scan output, understand severity scoring, and determine which findings need immediate attention.
@@ -823,7 +825,8 @@ Module 4 focuses on how security policies are enforced through Group Policy, and
    RISK ASSESSMENT:
    [What could have happened during the 23-hour unprotected window?]
    "@
-   Set-Content "C:\CyberLab\PodXX\SI-Artifacts\SI-M4-L2_Completed.txt" $analysis
+   $out = "C:\CyberLab\PodXX\SI-Artifacts\SI-M4-L2_Completed.txt"
+   Set-Content $out $analysis
    ```
 
 **Why This Matters:** Security event monitoring is essential for detecting policy violations in real time. The Event IDs 5001, 5007, and 5010 are the key indicators that endpoint protection has been tampered with. A SIEM should alert on these events immediately — waiting for GPO refresh (as happened here) leaves a dangerous window of exposure.
