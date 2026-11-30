@@ -8,7 +8,7 @@
 | Difficulty | Beginner |
 | Time | 20 min |
 | Type | Document-based |
-| VMs Required | PodXX-GW (read-only), PodXX-DC |
+| VMs Required | PodXX-GW (read-only), PODXX-SRV |
 | CMMC | SC.L1-3.13.1 |
 | Objective | Students identify external/internal boundaries, trusted/untrusted zones, and FCI location |
 
@@ -29,7 +29,7 @@
 | Difficulty | Intermediate |
 | Time | 30 min |
 | Type | Hands-on (pfSense) |
-| VMs Required | PodXX-GW, PodXX-DC |
+| VMs Required | PodXX-GW, PODXX-SRV |
 | CMMC | SC.L1-3.13.1 |
 | Objective | Identify which firewall actions represent monitoring, controlling, and protecting |
 | Seeded State | Rules with logging (monitor), restricted DNS (control), block rules (protect) |
@@ -42,7 +42,7 @@
 | Difficulty | Beginner |
 | Time | 20 min |
 | Type | Document-based |
-| VMs Required | PodXX-GW (read-only), PodXX-DC |
+| VMs Required | PodXX-GW (read-only), PODXX-SRV |
 | CMMC | SC.L1-3.13.1 |
 | Objective | Create organizational boundary diagram from live pfSense data |
 
@@ -56,6 +56,13 @@
 | CMMC | SC.L1-3.13.1 |
 | Objective | Move web server from internal LAN into a DMZ zone |
 | Seeded State | NAT/rules point to LAN IP; student creates OPT1/DMZ interface |
+
+> The web server at `10.52.XX.50` is **notional** — no such host exists. The work
+> is the DMZ interface plus the firewall and NAT rules that reference that
+> address. A student must never re-address their own session host: putting
+> `PODXX-SRV` at `10.52.XX.50` takes it off the pod network and Guacamole,
+> ping and the firewall UI all stop reaching it. This happened in Cohort 6 and
+> needed an offline repair, because a wrong NIC also means no WinRM.
 
 ### M2-L3: Internal Segmentation (VLANs)
 | Field | Value |
@@ -76,10 +83,15 @@
 | Difficulty | Intermediate |
 | Time | 30 min |
 | Type | Hands-on (pfSense) |
-| VMs Required | PodXX-GW, PodXX-DC |
+| VMs Required | PodXX-GW, PODXX-SRV |
 | CMMC | SC.L1-3.13.1 |
 | Objective | Audit and clean intentionally messy firewall rules |
 | Seeded State | Allow Any, shadowed rules, duplicates, unused rules |
+| Completion | A clean ruleset **and** the student's own audit record, `SC-M3-L1_Completed.txt` or `.csv`, of at least 50 bytes in `C:\CyberLab\PodXX\SC-Artifacts\` |
+
+> The audit record is required because deleting the any/any rule belongs to
+> M1-L2: graded on the ruleset alone, this lab credited itself. See
+> [SC-Validation-Framework](SC-Validation-Framework.md).
 
 ### M3-L2: Rule Ordering Challenge
 | Field | Value |
@@ -111,7 +123,7 @@
 | Difficulty | Intermediate |
 | Time | 30 min |
 | Type | Hands-on (pfSense) |
-| VMs Required | PodXX-GW, PodXX-DC |
+| VMs Required | PodXX-GW, PODXX-SRV |
 | CMMC | SC.L1-3.13.1 |
 | Objective | Investigate port scans, malware indicators, denied traffic in logs |
 | Seeded State | Rules with logging on all actions; realistic log patterns |
@@ -122,7 +134,7 @@
 | Difficulty | Intermediate |
 | Time | 35 min |
 | Type | Hands-on (pfSense + DC) |
-| VMs Required | PodXX-GW, PodXX-DC |
+| VMs Required | PodXX-GW, PODXX-SRV |
 | CMMC | SC.L1-3.13.1 |
 | Objective | Perform simplified CMMC assessor walkthrough |
 | Seeded State | Mostly-compliant config; students verify against checklist |
@@ -133,7 +145,7 @@
 | Difficulty | Expert |
 | Time | 60 min |
 | Type | Hands-on (pfSense + DC) |
-| VMs Required | PodXX-GW, PodXX-DC |
+| VMs Required | PodXX-GW, PODXX-SRV |
 | CMMC | SC.L1-3.13.1 |
 | Objective | Fix all security problems: deny-by-default, WAN security, VLANs, logging |
 | Seeded State | All problems combined: Allow Any, open WAN, Telnet, no VLANs, no logging |
