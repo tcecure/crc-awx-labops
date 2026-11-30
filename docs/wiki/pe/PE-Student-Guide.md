@@ -1,6 +1,6 @@
 # Physical Protection (PE) — Student Guide
 
-1. Sign in through Guacamole and open the assigned `PodNN-DC`.
+1. Sign in through Guacamole and open your pod session host, `PODNN-SRV` (never a domain controller).
 2. Open `C:\CyberLab\PodNN\PE-Artifacts\`.
 3. Read `PE-Lab-Instructions.txt` and the source evidence before editing response files.
 4. Preserve seeded source records; only complete the named worksheet/log/inventory fields.
