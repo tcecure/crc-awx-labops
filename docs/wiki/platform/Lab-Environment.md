@@ -20,7 +20,7 @@ Build, patching and licensing steps are in
 
 1. Sign in to the portal, <https://my.digitalrcc.com>, and reveal the pod
    password under **Start Here** (the portal is the system of record for it).
-2. Open Guacamole, <https://guac01.digitalrcc.com>, and launch the `PODXX-SRV`
+2. Open Guacamole, <https://guac.01.digitalrcc.com>, and launch the `PODXX-SRV`
    connection. It points at `10.50.XX.20`, not at a DC.
 3. Everything else — ADUC, pfSense at `http://10.51.XX.1`, the artifact folders —
    happens from inside that desktop.
