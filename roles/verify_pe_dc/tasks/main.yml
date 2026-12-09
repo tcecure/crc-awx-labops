@@ -31,6 +31,77 @@
           return $Rows | Where-Object { Same-Id $_.$Column $Expected } | Select-Object -Last 1
       }
 
+      # Students who rebuild an answer file in Excel often retype the header row
+      # ("Event" for "EventId", "Decision" for "Authorized"), which used to read as an
+      # empty answer. Rows are imported with the seeded column names restored from the
+      # aliases below, so a renamed header is graded on its content.
+      function Import-LabCsv {
+          param([string]$Path, [hashtable]$Aliases = @{})
+          $rows = @(Import-Csv -LiteralPath $Path)
+          foreach ($row in $rows) {
+              $byKey = @{}
+              foreach ($property in $row.PSObject.Properties) {
+                  $key = ($property.Name -replace '[^A-Za-z0-9]', '').ToLowerInvariant()
+                  if ($key -and -not $byKey.ContainsKey($key)) { $byKey[$key] = $property.Name }
+              }
+              foreach ($canonical in $Aliases.Keys) {
+                  if ($row.PSObject.Properties[$canonical]) { continue }
+                  foreach ($alias in @($canonical) + $Aliases[$canonical]) {
+                      $key = ($alias -replace '[^A-Za-z0-9]', '').ToLowerInvariant()
+                      if ($byKey.ContainsKey($key)) {
+                          Add-Member -InputObject $row -NotePropertyName $canonical -NotePropertyValue $row.$($byKey[$key]) -Force
+                          break
+                      }
+                  }
+              }
+          }
+          return $rows
+      }
+
+      $reviewAliases = @{
+          SubjectId = @('Subject', 'Employee Id', 'Person Id', 'Id')
+          Finding = @('Determination', 'Decision', 'Authorized', 'Status')
+          RequiredAction = @('Action', 'Corrective Action', 'Remediation')
+          Evidence = @('Supporting Evidence', 'Justification', 'Reason')
+      }
+      $decisionAliases = @{
+          EventId = @('Event', 'Event Number', 'Id')
+          Authorized = @('Decision', 'Determination', 'Finding', 'Status')
+          Reason = @('Justification', 'Rationale', 'Evidence', 'Notes')
+      }
+      $escortAliases = @{
+          VisitorId = @('Visitor', 'Visitor Number', 'Id')
+          Finding = @('Determination', 'Decision', 'Observation')
+          RequiredAction = @('Action', 'Corrective Action', 'Remediation')
+          Evidence = @('Supporting Evidence', 'Justification', 'Reason')
+      }
+      $visitorAliases = @{
+          TemporaryBadgeId = @('Temporary Badge', 'Temp Badge Id', 'Badge Id', 'Badge')
+          EscortId = @('Escort', 'Escort Employee Id')
+          SignIn = @('Sign In', 'Sign-In Time', 'Time In', 'In')
+          SignOut = @('Sign Out', 'Sign-Out Time', 'Time Out', 'Out')
+          BadgeReturned = @('Badge Return', 'Returned', 'Return')
+      }
+      $discrepancyAliases = @{
+          DiscrepancyId = @('Discrepancy', 'Discrepancy Number', 'Id')
+          SourceEvent = @('Source', 'Source Record', 'Event', 'Event Id')
+          Finding = @('Determination', 'Observation', 'Analysis')
+          RequiredAction = @('Action', 'Corrective Action', 'Remediation')
+      }
+      $inventoryAliases = @{
+          BadgeId = @('Badge', 'Badge Number', 'Id')
+          Status = @('Badge Status', 'State')
+          EmployeeId = @('Employee', 'Assigned To', 'Holder')
+      }
+      $incidentAliases = @{
+          LostBadgeId = @('Lost Badge', 'Lost Badge Number', 'Badge Id')
+          PostLossEventId = @('Post Loss Event', 'Post-Loss Event Id', 'Event Id', 'Event')
+          ContainmentAction = @('Containment', 'Action', 'Corrective Action')
+          ReplacementBadgeId = @('Replacement Badge', 'Replacement Badge Number', 'New Badge Id')
+          ReportedBy = @('Reported By', 'Reporter', 'Submitted By')
+          Summary = @('Incident Summary', 'Description', 'Narrative')
+      }
+
       # Students annotate the seeded records in their own words ("Unauthorized access",
       # "Authorized - business need"), so verdicts are matched on the word rather than
       # compared to a fixed string. 'unauthorized' is tested first because it contains
@@ -55,7 +126,7 @@
       Require-File $reasons 'PE-M1-L1_ServerRoomAccessList.csv' | Out-Null
       $reviewPath = Require-File $reasons 'PE-M1-L1_AccessReview.csv'
       if (Test-Path $reviewPath) {
-          $rows = @(Import-Csv $reviewPath)
+          $rows = @(Import-LabCsv $reviewPath $reviewAliases)
           $terminated = Find-Row $rows 'SubjectId' 'EMP-104'
           $contractor = Find-Row $rows 'SubjectId' 'CTR-209'
           if (-not $terminated -or -not (Is-FalseValue $terminated.Finding)) { $reasons.Add('Taylor Reed must be identified as unauthorized') }
@@ -72,7 +143,7 @@
       Require-File $reasons 'PE-M1-L2_EmployeeRoster.csv' | Out-Null
       $decisionPath = Require-File $reasons 'PE-M1-L2_AccessDecision.csv'
       if (Test-Path $decisionPath) {
-          $rows = @(Import-Csv $decisionPath)
+          $rows = @(Import-LabCsv $decisionPath $decisionAliases)
           foreach ($eventId in @('E-1001','E-1003')) {
               $row = Find-Row $rows 'EventId' $eventId
               if (-not $row -or -not (Is-TrueValue $row.Authorized)) { $reasons.Add("$eventId must be marked authorized") }
@@ -94,7 +165,7 @@
       Require-File $reasons 'PE-M2-L1_EscortPolicy.txt' | Out-Null
       $escortPath = Require-File $reasons 'PE-M2-L1_EscortReview.csv'
       if (Test-Path $escortPath) {
-          $record = Find-Row @(Import-Csv $escortPath) 'VisitorId' 'V-3002'
+          $record = Find-Row @(Import-LabCsv $escortPath $escortAliases) 'VisitorId' 'V-3002'
           if (-not $record -or ([string]$record.Finding).Trim().ToLowerInvariant() -notmatch 'unescorted|no escort|without( an)? escort') { $reasons.Add('V-3002 must be identified as unescorted') }
           if (-not $record -or ([string]$record.RequiredAction).Trim().ToLowerInvariant() -notmatch 'report|incident|remov|escort') { $reasons.Add('escort violation requires a documented corrective action') }
           if (-not $record -or ([string]$record.Evidence).Length -lt 15) { $reasons.Add('escort finding requires evidence from the seeded records') }
@@ -106,7 +177,7 @@
       Require-File $reasons 'PE-M2-L2_TemporaryBadgeInventory.csv' | Out-Null
       $visitorPath = Require-File $reasons 'PE-M2-L2_VisitorLog.csv'
       if (Test-Path $visitorPath) {
-          $record = @(Import-Csv $visitorPath) | Select-Object -First 1
+          $record = @(Import-LabCsv $visitorPath $visitorAliases) | Select-Object -First 1
           if (-not $record -or -not (Same-Id $record.TemporaryBadgeId "TEMP-$prefix-014")) { $reasons.Add("temporary badge TEMP-$prefix-014 must be issued") }
           if (-not $record -or -not (Same-Id $record.EscortId 'EMP-102')) { $reasons.Add('EMP-102 must be assigned as the escort') }
           $signIn = [datetime]::MinValue
@@ -125,7 +196,7 @@
       Require-File $reasons 'PE-M3-L1_AlarmLog.csv' | Out-Null
       $discrepancyPath = Require-File $reasons 'PE-M3-L1_DiscrepancyReview.csv'
       if (Test-Path $discrepancyPath) {
-          $rows = @(Import-Csv $discrepancyPath)
+          $rows = @(Import-LabCsv $discrepancyPath $discrepancyAliases)
           $badge = Find-Row $rows 'DiscrepancyId' 'D-01'
           $alarm = Find-Row $rows 'DiscrepancyId' 'D-02'
           if (-not $badge -or -not (Same-Id $badge.SourceEvent 'BC-5003') -or ([string]$badge.Finding).Trim().ToLowerInvariant() -notmatch 'after|returned|18:42') { $reasons.Add('D-01 must identify badge use after visitor sign-out and return') }
@@ -142,7 +213,7 @@
       $inventoryPath = Require-File $reasons 'PE-M3-L2_BadgeInventory.csv'
       $incidentPath = Require-File $reasons 'PE-M3-L2_IncidentReport.csv'
       if (Test-Path $inventoryPath) {
-          $inventory = @(Import-Csv $inventoryPath)
+          $inventory = @(Import-LabCsv $inventoryPath $inventoryAliases)
           # Students often append a corrected row instead of editing the seeded one, so
           # the most recent row for a badge is the authoritative one.
           $lost = Find-Row $inventory 'BadgeId' "B-$prefix-115"
@@ -152,7 +223,7 @@
           if (-not $replacement -or -not (Same-Id $replacement.EmployeeId 'EMP-115')) { $reasons.Add("B-$prefix-215 must be assigned to EMP-115") }
       }
       if (Test-Path $incidentPath) {
-          $record = @(Import-Csv $incidentPath) | Select-Object -First 1
+          $record = @(Import-LabCsv $incidentPath $incidentAliases) | Select-Object -First 1
           if (-not $record -or -not (Same-Id $record.LostBadgeId "B-$prefix-115")) { $reasons.Add('incident report has the wrong lost badge') }
           if (-not $record -or -not (Same-Id $record.PostLossEventId 'EVT-6112')) { $reasons.Add('incident report must cite EVT-6112') }
           if (-not $record -or ([string]$record.ContainmentAction).Trim().ToLowerInvariant() -notmatch 'disab|revok') { $reasons.Add('incident report must document badge disablement') }

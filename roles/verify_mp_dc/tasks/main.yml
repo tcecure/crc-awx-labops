@@ -33,6 +33,54 @@
           return (Normalize-Text $Value) -eq $Expected.ToLowerInvariant()
       }
 
+      # Students who rebuild an answer file in Excel often retype the header row
+      # ("Media File" for "Media"), which used to read as an empty answer. Rows are
+      # imported with the seeded column names restored from the aliases below, so a
+      # renamed header is graded on its content.
+      function Import-LabCsv {
+          param([string]$Path, [hashtable]$Aliases = @{})
+          $rows = @(Import-Csv -LiteralPath $Path)
+          foreach ($row in $rows) {
+              $byKey = @{}
+              foreach ($property in $row.PSObject.Properties) {
+                  $key = ($property.Name -replace '[^A-Za-z0-9]', '').ToLowerInvariant()
+                  if ($key -and -not $byKey.ContainsKey($key)) { $byKey[$key] = $property.Name }
+              }
+              foreach ($canonical in $Aliases.Keys) {
+                  if ($row.PSObject.Properties[$canonical]) { continue }
+                  foreach ($alias in @($canonical) + $Aliases[$canonical]) {
+                      $key = ($alias -replace '[^A-Za-z0-9]', '').ToLowerInvariant()
+                      if ($byKey.ContainsKey($key)) {
+                          Add-Member -InputObject $row -NotePropertyName $canonical -NotePropertyValue $row.$($byKey[$key]) -Force
+                          break
+                      }
+                  }
+              }
+          }
+          return $rows
+      }
+
+      $mediaAliases = @{
+          Media = @('Media File', 'Media Item', 'Media Name', 'File', 'File Name')
+          Classification = @('FCI Classification', 'Category', 'Determination')
+          Evidence = @('Supporting Evidence', 'Justification', 'Findings')
+      }
+      $sanitizationAliases = @{
+          MediaId = @('Media', 'Media Id', 'Media Name', 'Asset Id')
+          Method = @('Sanitization Method', 'NIST Method', 'Technique')
+          Result = @('Verification', 'Verification Result', 'Outcome')
+          Disposition = @('Final Disposition', 'Action')
+          SanitizedBy = @('Performed By', 'Technician', 'Completed By')
+          Date = @('Sanitization Date', 'Date Sanitized', 'Completed')
+      }
+      $dispositionAliases = @{
+          AssetId = @('Asset', 'Asset Tag', 'Device Id')
+          Decision = @('Disposition', 'Determination', 'Action')
+          DriveSerial = @('Serial', 'Serial Number', 'Drive Serial Number')
+          CertificateId = @('Certificate', 'Certificate Number', 'Vendor Certificate')
+          Rationale = @('Reason', 'Justification', 'Evidence')
+      }
+
       function Is-NonFci {
           param([object]$Value)
           return (Normalize-Text $Value) -match 'non[- ]?fci|not fci|no fci|does not contain|public|general'
@@ -55,7 +103,7 @@
       Require-File $reasons 'MediaDisposalPolicy.pdf' | Out-Null
       $responsePath = Require-File $reasons 'MediaClassificationResponses.csv'
       if (Test-Path $responsePath) {
-          $rows = @(Import-Csv $responsePath)
+          $rows = @(Import-LabCsv $responsePath $mediaAliases)
           # The Media cell is often retyped without the .vhdx extension or with different
           # casing, so rows are located by the media name rather than the exact file name.
           $fci = $rows | Where-Object { (Normalize-Text $_.Media) -match 'fci-usb' } | Select-Object -Last 1
@@ -82,7 +130,7 @@
 
       foreach ($recordPath in @($logPath, $certificatePath)) {
           if (Test-Path $recordPath) {
-              $record = @(Import-Csv $recordPath) | Select-Object -First 1
+              $record = @(Import-LabCsv $recordPath $sanitizationAliases) | Select-Object -First 1
               if (-not $record -or -not (Same-Id $record.MediaId "$prefix-FCI-USB")) { $reasons.Add("$(Split-Path $recordPath -Leaf) has the wrong media ID") }
               if (-not $record -or (Normalize-Text $record.Method) -notmatch 'clear|purge|crypto') { $reasons.Add("$(Split-Path $recordPath -Leaf) must name the NIST 800-88 method used - Clear or Purge (recorded: '$($record.Method)')") }
               if (-not $record -or (Normalize-Text $record.Result) -match 'fail' -or (Normalize-Text $record.Result) -notmatch 'pass|success|verified') { $reasons.Add("$(Split-Path $recordPath -Leaf) must record the verification outcome as Pass once you have confirmed the media is empty (recorded: '$($record.Result)')") }
@@ -132,7 +180,7 @@
       Require-File $reasons 'VendorDestructionCertificate.txt' | Out-Null
       $dispositionPath = Require-File $reasons 'MP-M1-L3_DispositionWorksheet.csv'
       if (Test-Path $dispositionPath) {
-          $record = @(Import-Csv $dispositionPath) | Select-Object -First 1
+          $record = @(Import-LabCsv $dispositionPath $dispositionAliases) | Select-Object -First 1
           if (-not $record -or -not (Same-Id $record.AssetId "$prefix-LAP-017")) { $reasons.Add('disposition worksheet has the wrong asset ID') }
           if (-not $record -or (Normalize-Text $record.Decision) -notmatch 'destro') { $reasons.Add("the correct disposition is Destroy (recorded: '$($record.Decision)')") }
           if (-not $record -or -not (Same-Id $record.DriveSerial "SN-$prefix-88421")) { $reasons.Add('drive serial does not match the asset and custody records') }
