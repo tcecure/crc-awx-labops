@@ -8,6 +8,12 @@
 
 SC labs use **pfSense** — an open-source firewall/router platform running on FreeBSD. Each pod has a dedicated `PodXX-GW` appliance that serves as the primary teaching tool.
 
+Students reach it from their pod session host, `PODXX-SRV` at `10.50.XX.20`, by
+browsing to `http://10.51.XX.1`; the firewall itself is not a Guacamole
+connection and no student signs in to a domain controller. SC evidence files are
+written to `C:\CyberLab\PodXX\SC-Artifacts\` on that session host. See
+[Lab environment](../platform/Lab-Environment.md).
+
 ### Infrastructure
 
 | Component | Details |

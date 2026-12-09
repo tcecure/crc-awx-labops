@@ -24,6 +24,14 @@ The contracts and HR teams submit two removable-media images for classification.
 - Complete the DOCX worksheet with classification and handling notes.
 - Enter FCI / Non-FCI classifications and evidence in MediaClassificationResponses.csv.
 
+## Keep the Seeded Column Headers
+
+Answers go back into the seeded response CSV with its original columns —
+`Media`, `Classification`, `Evidence` — and the seeded `Media` values. A student
+who rebuilds the file with their own headings (`Media File`, `Volume Label`, …)
+passes no answers to the grader at all, which reads as empty responses even
+though the classifications are correct.
+
 ## Validation Logic
 
 - The readiness marker exists.

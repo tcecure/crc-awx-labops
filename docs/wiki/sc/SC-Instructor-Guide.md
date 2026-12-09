@@ -35,8 +35,10 @@ ansible-playbook playbooks/verify-cmmc-sc.yml -i inventories/prod.ini
 ### Student Access
 
 Students connect via Guacamole (`https://guac.01.digitalrcc.com`):
-- **PODXX-DC** — the only student connection; lab artifacts, evidence, and the
-  pfSense web UI (browse to `http://10.51.XX.1` from that desktop)
+- **PODXX-SRV** — the pod member server at `10.50.XX.20` is the only student
+  connection; lab artifacts, evidence, and the pfSense web UI (browse to
+  `http://10.51.XX.1` from that desktop). No student signs in to a domain
+  controller.
 
 There is no `PODXX-GW` connection: Guacamole speaks RDP/VNC/SSH, not HTTP, so a
 firewall web UI cannot be a connection tile.

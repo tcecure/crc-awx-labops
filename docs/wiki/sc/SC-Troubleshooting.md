@@ -110,3 +110,20 @@ qm clone 112 XXX --name PodXX-GW --full 0
 qm set XXX --net1 "virtio,bridge=podXXnet"
 # Then run per-pod configuration script
 ```
+
+## Student cannot reach the gateway or their desktop at all
+
+Check the **session host** before the firewall. In Cohort 6 the pod's pfSense
+answered normally while `POD04-SRV` was unreachable because its NIC had been
+re-addressed to the DMZ address named in M2-L2 (`10.52.XX.50`).
+
+```bash
+ping 10.50.XX.20       # session host
+curl -k -o /dev/null -w '%{http_code}\n' http://10.51.XX.1   # pfSense LAN
+```
+
+If the firewall answers and the server does not, restore `10.50.XX.20/24` with
+gateway `10.50.XX.1` through the offline repair path used by provisioning — with
+the wrong address there is no WinRM and no console login. Afterwards confirm the
+domain trust (`nltest /sc_verify:acs-p01.local`) before telling the student to
+retry.
