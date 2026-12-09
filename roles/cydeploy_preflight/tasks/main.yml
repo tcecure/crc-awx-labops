@@ -38,6 +38,17 @@
     cydeploy_expected_address: "10.50.{{ cydeploy_pod_number | int }}.20"
     cydeploy_vmid: "{{ (cydeploy_vmid_base | int) + (cydeploy_pod_number | int) }}"
 
+# Deploying to a pod that belongs to a current learner is an administrative
+# decision, not a default. It takes two variables supplied on the run: the
+# switch, and the pod named one by one. It waives only the static allowlist and
+# the held-seat veto - an open session and the quiet period below still stop the
+# job, so the work lands out of class hours and never on top of someone working.
+- name: Record whether a named protected-pod override applies to this host
+  ansible.builtin.set_fact:
+    cydeploy_override_active: >-
+      {{ (cydeploy_protected_override | default(false) | bool)
+         and (cydeploy_pod_name in (cydeploy_protected_override_pods | default([]))) }}
+
 - name: Refuse a pod that is protected, unapproved, or on both lists
   ansible.builtin.assert:
     that:
@@ -50,7 +61,28 @@
     fail_msg: >-
       {{ cydeploy_pod_name }} is not an approved CyDeploy target. Approved:
       {{ approved_cydeploy_pods | default([]) | join(', ') }}. Protected:
-      {{ protected_pods | default([]) | join(', ') }}.
+      {{ protected_pods | default([]) | join(', ') }}. To include a protected
+      pod deliberately, run with cydeploy_protected_override=true and name it in
+      cydeploy_protected_override_pods.
+  when: not (cydeploy_override_active | bool)
+
+- name: Check the pod identity of an overridden protected pod
+  ansible.builtin.assert:
+    that:
+      - cydeploy_pod_name in protected_pods
+      - cydeploy_pod_id | int == pod_id | default(cydeploy_pod_id) | int
+    fail_msg: >-
+      {{ cydeploy_pod_name }} was named in cydeploy_protected_override_pods but
+      is not a protected pod; use the normal allowlist.
+  when: cydeploy_override_active | bool
+
+- name: Record that a protected pod is being deployed to on purpose
+  ansible.builtin.debug:
+    msg: >-
+      OVERRIDE: {{ cydeploy_pod_name }} is a protected pod and was named in
+      cydeploy_protected_override_pods. The held-seat veto is waived for this
+      run; the open-session and quiet-period vetoes still apply.
+  when: cydeploy_override_active | bool
 
 - name: Check the inventory address matches the pod number
   ansible.builtin.assert:
@@ -115,6 +147,22 @@
       - (cydeploy_pod_eligibility.openSessions | int) == 0
     fail_msg: >-
       {{ cydeploy_pod_name }} is not clear: {{ cydeploy_pod_eligibility.reasons | default(['no data']) | join('; ') }}.
+  when: not (cydeploy_override_active | bool)
+
+- name: Refuse an overridden pod that is in use right now
+  ansible.builtin.assert:
+    that:
+      - (cydeploy_pod_eligibility.openSessions | int) == 0
+      - >-
+        cydeploy_pod_eligibility.quietMinutes is none
+        or (cydeploy_pod_eligibility.quietMinutes | int) >= (cydeploy_quiet_minutes | int)
+    fail_msg: >-
+      {{ cydeploy_pod_name }} is overridden but a learner is working in it:
+      {{ cydeploy_pod_eligibility.openSessions | default('unknown') }} open
+      session(s), last used
+      {{ cydeploy_pod_eligibility.quietMinutes | default('unknown') }} minute(s)
+      ago against a {{ cydeploy_quiet_minutes }} minute quiet period.
+  when: cydeploy_override_active | bool
 
 - name: Confirm the target identifies itself as the expected pod server
   ansible.windows.win_powershell:
@@ -156,10 +204,7 @@
 
 - name: Read the Proxmox VM configuration for this pod
   ansible.builtin.command:
-    argv:
-      - qm
-      - config
-      - "{{ cydeploy_vmid }}"
+    argv: "{{ cydeploy_qm_argv + ['config', cydeploy_vmid | string] }}"
   delegate_to: "{{ cydeploy_proxmox_host }}"
   changed_when: false
   register: cydeploy_vm_config
@@ -174,10 +219,7 @@
 
 - name: List existing snapshots for this pod
   ansible.builtin.command:
-    argv:
-      - qm
-      - listsnapshot
-      - "{{ cydeploy_vmid }}"
+    argv: "{{ cydeploy_qm_argv + ['listsnapshot', cydeploy_vmid | string] }}"
   delegate_to: "{{ cydeploy_proxmox_host }}"
   changed_when: false
   register: cydeploy_vm_snapshots
@@ -201,7 +243,10 @@
           cydeploy_installer_sha256 were not both supplied. The installer is
           never fetched from an unverified location.
 
-    - name: Checksum the staged installer
+    # Read-only: the installer is normally absent before the first install, and
+    # the cydeploy_community role is what puts it there and re-verifies it. What
+    # the preflight refuses is a *wrong* file already sitting on the pod.
+    - name: Checksum any installer already on the pod
       ansible.windows.win_stat:
         path: "{{ cydeploy_installer_path }}"
         checksum_algorithm: sha256
@@ -211,11 +256,13 @@
     - name: Refuse an installer whose checksum does not match
       ansible.builtin.assert:
         that:
-          - cydeploy_installer_stat.stat.exists
-          - cydeploy_installer_stat.stat.checksum | lower == cydeploy_installer_sha256 | lower
+          - >-
+            (not cydeploy_installer_stat.stat.exists)
+            or ((cydeploy_installer_stat.stat.checksum | default('') | lower)
+                == (cydeploy_installer_sha256 | lower))
         fail_msg: >-
-          {{ cydeploy_installer_path }} does not match the approved checksum on
-          {{ inventory_hostname }}.
+          {{ cydeploy_installer_path }} already exists on {{ inventory_hostname }}
+          and does not match the approved checksum. Remove it before installing.
 
 - name: Report the preflight outcome
   ansible.builtin.debug:

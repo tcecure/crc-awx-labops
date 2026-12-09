@@ -168,18 +168,27 @@ collide with the production verify jobs.
 
 ## AWX templates
 
-The six CyDeploy job templates were **not** created in AWX by this work (pending
-the administrator's decision). When they are created, they must be unscheduled and
-excluded from Template 24, and their IDs recorded here:
+The 17 CyDeploy templates exist in AWX, all manual launch, no schedules, none in
+Template 24 (Auto-Advance). Every one asks for variables at launch and requires
+`cydeploy_targets`.
 
 | Template name | Playbook | AWX ID |
 |---------------|----------|--------|
-| Seed - SI CyDeploy Labs | `playbooks/si/cydeploy/seed_si_cydeploy.yml` | _not created_ |
-| Verify - SI CyDeploy Labs | `playbooks/si/cydeploy/verify_si_cydeploy.yml` | _not created_ |
-| Reset - SI CyDeploy Labs | `playbooks/si/cydeploy/reset_si_cydeploy.yml` | _not created_ |
-| Seed - SC CyDeploy Lab | `playbooks/sc/cydeploy/seed_sc_cydeploy.yml` | _not created_ |
-| Verify - SC CyDeploy Lab | `playbooks/sc/cydeploy/verify_sc_cydeploy.yml` | _not created_ |
-| Reset - SC CyDeploy Lab | `playbooks/sc/cydeploy/reset_sc_cydeploy.yml` | _not created_ |
+| CYDEPLOY - Preflight Inactive Pod | `playbooks/cydeploy/preflight.yml` | 77 |
+| CYDEPLOY - Snapshot Inactive Pod | `playbooks/cydeploy/snapshot.yml` | 78 |
+| CYDEPLOY - Install and Configure | `playbooks/cydeploy/install.yml` | 79 |
+| CYDEPLOY - Ensure Installed | `playbooks/cydeploy/ensure.yml` | 80 |
+| CYDEPLOY - Remove and Restore Baseline | `playbooks/cydeploy/remove.yml` | 81 |
+| CYDEPLOY - Seed / Verify / Reset SI-M5-L1 | `playbooks/si/cydeploy/*_si_cydeploy.yml` | 82 / 83 / 84 |
+| CYDEPLOY - Seed / Verify / Reset SI-M5-L2 | `playbooks/si/cydeploy/*_si_cydeploy.yml` | 85 / 86 / 87 |
+| CYDEPLOY - Seed / Verify / Reset SI-M5-L3 | `playbooks/si/cydeploy/*_si_cydeploy.yml` | 88 / 89 / 90 |
+| CYDEPLOY - Seed / Verify / Reset SC-M5-L1 | `playbooks/sc/cydeploy/*_sc_cydeploy.yml` | 91 / 92 / 93 |
+
+Each carries three credentials: **CRC Pod Server Domain Mgmt** (the pod server),
+**CRC pve1 CyDeploy Key** (a custom type that writes an SSH key into the
+execution environment, because a template may hold only one machine credential),
+and **DRCC Lab Integration API** (puts the portal token in `AWX_OPS_SECRET`).
+`pve1` is host 66 in inventory 4, in group `pve`.
 
 Project 10 (`crc-awx-labops`) has update-on-launch disabled — after this branch
 is merged, the project must be synced before any CyDeploy template will see the

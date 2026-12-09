@@ -34,6 +34,51 @@
           pinned before any pod is allowed to run a vendor binary.
       when: (cydeploy_installer_sha256 | default('') | trim) == ''
 
+    - name: Pull the approved installer onto the execution node
+      when: (cydeploy_installer_src | default('') | trim) == ''
+      delegate_to: localhost
+      become: false
+      block:
+        - name: Check whether this execution node already holds the installer
+          ansible.builtin.stat:
+            path: "{{ cydeploy_installer_cache }}"
+            checksum_algorithm: sha256
+            get_checksum: true
+          register: cydeploy_installer_cached
+
+        - name: "Fetch the installer from {{ cydeploy_installer_stage_host }}"
+          ansible.builtin.fetch:
+            src: "{{ cydeploy_installer_stage_path }}"
+            dest: "{{ cydeploy_installer_cache }}"
+            flat: true
+          delegate_to: "{{ cydeploy_installer_stage_host }}"
+          when: >-
+            not (cydeploy_installer_cached.stat.exists
+                 and (cydeploy_installer_cached.stat.checksum | default('') | lower)
+                     == (cydeploy_installer_sha256 | lower))
+
+        - name: Read the checksum of the pulled installer
+          ansible.builtin.stat:
+            path: "{{ cydeploy_installer_cache }}"
+            checksum_algorithm: sha256
+            get_checksum: true
+          register: cydeploy_installer_pulled
+
+        - name: Refuse a staged installer that is not the approved artifact
+          ansible.builtin.assert:
+            that:
+              - cydeploy_installer_pulled.stat.exists
+              - (cydeploy_installer_pulled.stat.checksum | lower) == (cydeploy_installer_sha256 | lower)
+            fail_msg: >-
+              {{ cydeploy_installer_stage_host }}:{{ cydeploy_installer_stage_path }}
+              is not the approved installer. Nothing was copied to any pod.
+
+    - name: Decide which file is copied to the pod
+      ansible.builtin.set_fact:
+        cydeploy_installer_source_file: >-
+          {{ cydeploy_installer_src if (cydeploy_installer_src | default('') | trim) != ''
+             else cydeploy_installer_cache }}
+
     - name: Ensure the CyDeploy tools directory exists
       ansible.windows.win_file:
         path: "{{ cydeploy_tools_dir }}"
@@ -41,9 +86,8 @@
 
     - name: Stage the CyDeploy installer on the target host
       ansible.windows.win_copy:
-        src: "{{ cydeploy_installer_src }}"
+        src: "{{ cydeploy_installer_source_file }}"
         dest: "{{ cydeploy_installer_path }}"
-      when: (cydeploy_installer_src | default('') | trim) != ''
 
     - name: Read the checksum of the staged installer
       ansible.windows.win_stat:

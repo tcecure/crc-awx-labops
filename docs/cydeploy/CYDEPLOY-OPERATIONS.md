@@ -89,12 +89,33 @@ A target proceeds only when all of this holds:
   `cydeploy_eligibility_max_age_minutes` (default 30);
 - the `cydeploy-baseline` snapshot exists, or can be created;
 - free disk space is at least `cydeploy_min_free_gb`;
-- the installer checksum matches `cydeploy_installer_sha256` — only when
-  installation is enabled.
+- an installer already present on the pod matches `cydeploy_installer_sha256` —
+  only when installation is enabled. Its absence is normal before the first
+  install; the `cydeploy_community` role stages it and re-verifies it there.
 
 Preflight needs the portal token. In AWX supply it as `AWX_OPS_SECRET`; for an
-offline run, stage a report and set
-`cydeploy_eligibility_source=file`.
+offline run, stage a report and set `cydeploy_eligibility_source=file`.
+
+### Where the installer lives
+
+An AWX job runs in an execution-environment container that mounts only the
+project checkout, so there is no durable control-node path to read the 28 MB
+vendor MSI from, and the binary is not committed. It is held on pve1 at
+`/var/lib/vz/template/cydeploy/` and the install role pulls it to the execution
+node, refusing to go on unless the pulled file's SHA-256 is the approved one.
+The copy on the pod is checksummed again before `win_package` runs. Set
+`cydeploy_installer_src` to override with a file already on the execution node.
+
+### Deploying to a pod a learner holds
+
+A protected pod is refused unless the run names it twice:
+`cydeploy_protected_override=true` **and** the pod listed in
+`cydeploy_protected_override_pods`. That waives the static allowlist and the
+held-seat veto and nothing else — an open Guacamole session or any activity
+inside the quiet period still stops the job, so the work can only land out of
+class hours and never on top of someone working. The override is printed in the
+job output as an `OVERRIDE:` line, so it is visible in the AWX job record.
+Neither variable is ever set in this repository.
 
 ---
 
@@ -133,10 +154,14 @@ student's completion percentage.
 # 2. Baseline snapshot. Everything after this is recoverable.
 -e cydeploy_targets=pod19-srv                      # CYDEPLOY - Snapshot
 
-# 3. Install (blocked until the installer and isolation finding exist).
+# 3. Install. The installer is pulled from pve1 and checksum-verified twice.
 -e cydeploy_targets=pod19-srv cydeploy_install_enabled=true \
-   cydeploy_installer_path=... cydeploy_installer_sha256=... \
    cydeploy_isolation_verified=true                # CYDEPLOY - Install
+
+# 3b. A pod a learner still holds, named deliberately, outside class hours.
+-e cydeploy_targets=pod01-srv cydeploy_install_enabled=true \
+   cydeploy_protected_override=true \
+   '{"cydeploy_protected_override_pods":["Pod01"]}'
 
 # 4. Seed, verify, reset — per lab.
 -e cydeploy_targets=pod19-srv cydeploy_lab_id=M5-L1
