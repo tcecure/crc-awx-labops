@@ -16,10 +16,16 @@ cydeploy_installer_filename: CyDefenseAgent-1.0.16226.849.msi
 cydeploy_installer_sha256: 1648363b29d502eb978c0ae805a91fcc11e9c73f627097adfc84c79edd232fb9
 cydeploy_product_code: '{00BDA44B-2F36-464E-BCF9-99E5BD743CA1}'
 
-# Where the MSI lives on the AWX control node, and where it is staged on the pod.
-# The MSI is 28 MB of vendor binary and is deliberately not committed; place it
-# on the control node at this path before enabling installation.
-cydeploy_installer_src: "/var/lib/awx/projects/_cydeploy/{{ cydeploy_installer_filename }}"
+# Where the MSI comes from, and where it is staged on the pod. The MSI is 28 MB
+# of vendor binary and is deliberately not committed. An AWX job runs in an
+# execution-environment pod that mounts only the project checkout, so there is
+# no durable control-node path to read: the artifact is held on pve1 and pulled
+# to the execution node for the run. Set cydeploy_installer_src instead to use a
+# file that is already on the execution node.
+cydeploy_installer_src: ""
+cydeploy_installer_stage_host: pve1
+cydeploy_installer_stage_path: "/var/lib/vz/template/cydeploy/{{ cydeploy_installer_filename }}"
+cydeploy_installer_cache: "/tmp/cydeploy/{{ cydeploy_installer_filename }}"
 cydeploy_tools_dir: 'C:\CyberLab\_Tools\CyDeploy'
 cydeploy_installer_path: 'C:\CyberLab\_Tools\CyDeploy\CyDefenseAgent-1.0.16226.849.msi'
 

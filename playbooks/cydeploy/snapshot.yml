@@ -18,25 +18,17 @@
 
     - name: "Snapshot {{ cydeploy_expected_hostname }} as {{ cydeploy_snapshot_name }}"
       ansible.builtin.command:
-        argv:
-          - qm
-          - snapshot
-          - "{{ cydeploy_vmid }}"
-          - "{{ cydeploy_snapshot_name }}"
-          - --description
-          - "CyDeploy Community Edition baseline, taken by AWX before installation"
-          - --vmstate
-          - "0"
+        argv: >-
+          {{ cydeploy_qm_argv + ['snapshot', cydeploy_vmid | string, cydeploy_snapshot_name,
+             '--description', 'CyDeploy Community Edition baseline, taken by AWX before installation',
+             '--vmstate', '0'] }}
       delegate_to: "{{ cydeploy_proxmox_host }}"
       when: not (cydeploy_has_baseline_snapshot | bool)
       register: cydeploy_snapshot_created
 
     - name: Confirm the baseline snapshot now exists
       ansible.builtin.command:
-        argv:
-          - qm
-          - listsnapshot
-          - "{{ cydeploy_vmid }}"
+        argv: "{{ cydeploy_qm_argv + ['listsnapshot', cydeploy_vmid | string] }}"
       delegate_to: "{{ cydeploy_proxmox_host }}"
       changed_when: false
       register: cydeploy_snapshot_check

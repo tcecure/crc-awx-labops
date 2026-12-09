@@ -110,3 +110,48 @@ def test_approved_pods_are_not_in_the_protected_inventory_group(pod_vars: dict) 
         "a pod in the protected inventory group is also approved for CyDeploy: "
         f"{sorted(protected_hosts & approved_hosts)}"
     )
+
+def test_the_protected_pod_override_is_never_on_in_the_repository() -> None:
+    """The override is an administrator's decision, supplied per run.
+
+    It must never be committed: a checked-in true, or a pod named in the list,
+    would turn the protected-pod guard off for everyone.
+    """
+    defaults = yaml.safe_load(
+        (REPO / "roles" / "cydeploy_preflight" / "defaults" / "main.yml").read_text()
+    )
+
+    assert defaults["cydeploy_protected_override"] is False
+    assert defaults["cydeploy_protected_override_pods"] == []
+
+    for path in (POD_VARS, *(p for d in PLAYBOOK_DIRS for p in d.glob("*.yml"))):
+        body = path.read_text()
+        assert "cydeploy_protected_override: true" not in body, (
+            f"{path.name} switches the protected-pod override on"
+        )
+
+
+def test_an_overridden_pod_still_fails_on_a_live_session() -> None:
+    body = (REPO / "roles" / "cydeploy_preflight" / "tasks" / "main.yml").read_text()
+
+    assert "Refuse an overridden pod that is in use right now" in body, (
+        "the override must keep the open-session and quiet-period vetoes"
+    )
+    assert "cydeploy_pod_eligibility.openSessions | int) == 0" in body
+
+
+def test_proxmox_commands_go_through_the_allowed_sudo_path() -> None:
+    """crc-awx on pve1 may run exactly /usr/sbin/qm, and nothing else."""
+    defaults = yaml.safe_load(
+        (REPO / "roles" / "cydeploy_preflight" / "defaults" / "main.yml").read_text()
+    )
+    assert defaults["cydeploy_qm_argv"] == ["/usr/bin/sudo", "-n", "/usr/sbin/qm"]
+
+    for path in (
+        REPO / "roles" / "cydeploy_preflight" / "tasks" / "main.yml",
+        *(p for d in PLAYBOOK_DIRS for p in d.glob("*.yml")),
+    ):
+        body = path.read_text()
+        assert not re.search(r"^\s+- qm$", body, re.MULTILINE), (
+            f"{path.name} calls qm directly instead of cydeploy_qm_argv"
+        )

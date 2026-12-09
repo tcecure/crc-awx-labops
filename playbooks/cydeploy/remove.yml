@@ -103,19 +103,12 @@
 
         - name: "Roll {{ cydeploy_expected_hostname }} back to {{ cydeploy_snapshot_name }}"
           ansible.builtin.command:
-            argv:
-              - qm
-              - rollback
-              - "{{ cydeploy_vmid }}"
-              - "{{ cydeploy_snapshot_name }}"
+            argv: "{{ cydeploy_qm_argv + ['rollback', cydeploy_vmid | string, cydeploy_snapshot_name] }}"
           delegate_to: "{{ cydeploy_proxmox_host }}"
 
         - name: Start the pod server again
           ansible.builtin.command:
-            argv:
-              - qm
-              - start
-              - "{{ cydeploy_vmid }}"
+            argv: "{{ cydeploy_qm_argv + ['start', cydeploy_vmid | string] }}"
           delegate_to: "{{ cydeploy_proxmox_host }}"
           register: cydeploy_rollback_start
           failed_when:

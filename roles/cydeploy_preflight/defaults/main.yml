@@ -15,8 +15,17 @@ cydeploy_eligibility_max_age_minutes: 30
 cydeploy_eligibility_source: portal
 cydeploy_eligibility_file: /runner/project/.cydeploy-eligibility.json
 
+# Deploying to a pod a learner currently holds takes both of these, named per
+# run. Never set them in this repository.
+cydeploy_protected_override: false
+cydeploy_protected_override_pods: []
+
 cydeploy_proxmox_host: pve1
 cydeploy_vmid_base: 400
+cydeploy_qm_argv:
+  - /usr/bin/sudo
+  - -n
+  - /usr/sbin/qm
 cydeploy_require_snapshot: true
 cydeploy_snapshot_name: cydeploy-baseline
 

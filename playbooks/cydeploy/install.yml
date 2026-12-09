@@ -56,23 +56,15 @@
       block:
         - name: "Snapshot {{ cydeploy_expected_hostname }} as {{ cydeploy_installed_snapshot_name }}"
           ansible.builtin.command:
-            argv:
-              - qm
-              - snapshot
-              - "{{ cydeploy_vmid }}"
-              - "{{ cydeploy_installed_snapshot_name }}"
-              - --description
-              - "CyDeploy agent {{ cydeploy_version }} installed and configured by AWX; restore point that keeps the agent"
-              - --vmstate
-              - "0"
+            argv: >-
+              {{ cydeploy_qm_argv + ['snapshot', cydeploy_vmid | string, cydeploy_installed_snapshot_name,
+                 '--description', 'CyDeploy agent ' ~ cydeploy_version ~ ' installed and configured by AWX; restore point that keeps the agent',
+                 '--vmstate', '0'] }}
           delegate_to: "{{ cydeploy_proxmox_host }}"
 
         - name: Confirm the agent-present snapshot exists
           ansible.builtin.command:
-            argv:
-              - qm
-              - listsnapshot
-              - "{{ cydeploy_vmid }}"
+            argv: "{{ cydeploy_qm_argv + ['listsnapshot', cydeploy_vmid | string] }}"
           delegate_to: "{{ cydeploy_proxmox_host }}"
           changed_when: false
           register: cydeploy_installed_snapshot_check
